@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Người Bạn Đồng Hành Tí Hon (Kết nối)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Nunito', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .touch-card:active { transform: scale(0.96); }
+        .current-activity { animation: pulse 2s infinite; border-color: #4ade80; }
+        @keyframes pulse {
+            50% { box-shadow: 0 0 0 10px rgba(74, 222, 128, 0); }
+        }
+        .upcoming-activity { border-color: #fbbf24; }
+        .past-activity { opacity: 0.6; background-color: #f3f4f6; }
+        .notification-dot {
+            animation: bounce 1s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(-25%); animation-timing-function: cubic-bezier(0.8, 0, 1, 1); }
+            50% { transform: translateY(0); animation-timing-function: cubic-bezier(0, 0, 0.2, 1); }
+        }
+    </style>
+</head>
+<body class="bg-sky-50 text-gray-800">
+
+    <!-- Login/Connection Screen -->
+    <div id="loginScreen" class="fixed inset-0 bg-sky-100 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl p-8 text-center max-w-sm w-full">
+            <h1 class="text-2xl font-extrabold text-sky-800 mb-2">Chào mừng bạn!</h1>
+            <p class="text-gray-600 mb-6">Vui lòng chọn vai trò của bạn:</p>
+            <div class="space-y-4">
+                <button id="teacherBtn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-4 rounded-lg text-lg transition opacity-50 cursor-not-allowed" disabled>Tôi là Giáo viên</button>
+                <button id="studentBtn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-lg text-lg transition opacity-50 cursor-not-allowed" disabled>Tôi là Học sinh</button>
+            </div>
+            <div id="studentInput" class="hidden mt-6">
+                <input type="text" id="sessionCodeInput" placeholder="Nhập Mã Lớp Học" class="text-center tracking-widest font-mono uppercase text-xl p-3 border-2 border-gray-300 rounded-lg w-full focus:border-green-500 focus:ring-1 focus:ring-green-500" maxlength="5">
+                <button id="joinSessionBtn" class="mt-4 w-full bg-green-500 text-white font-bold py-3 rounded-lg transition">Vào Lớp</button>
+            </div>
+             <p id="errorMessage" class="text-red-500 mt-4 text-sm font-semibold hidden"></p>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app" class="max-w-4xl mx-auto p-4 md:p-6 opacity-0 transition-opacity duration-500">
+        <!-- Header -->
+        <header class="flex justify-between items-start mb-6">
+             <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-sky-800">Người Bạn Đồng Hành Tí Hon</h1>
+                <p class="text-sm text-gray-600 font-semibold">Tác giả Trần Thị Lưu Phước - Trường TiH Lê Văn Tám, P. Tân Mỹ, TP. HCM</p>
+            </div>
+            <!-- Teacher Section -->
+            <div id="teacherSection" class="hidden text-right">
+                <div class="flex items-center justify-end space-x-2">
+                    <p class="font-bold text-gray-700">Mã Lớp Học:</p>
+                    <p id="sessionCodeDisplay" class="bg-sky-200 text-sky-800 font-mono text-xl p-2 rounded-lg tracking-widest"></p>
+                </div>
+                 <button id="notificationBtn" class="relative mt-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                    <span id="notificationDot" class="notification-dot absolute top-0 right-0 h-3 w-3 bg-red-500 rounded-full hidden"></span>
+                </button>
+            </div>
+        </header>
+        <!-- Tabs & Main Content... -->
+         <nav class="flex space-x-2 md:space-x-4 mb-6 bg-white p-2 rounded-full shadow-sm">
+            <button id="scheduleTab" class="tab-button flex-1 py-3 px-2 text-lg font-bold rounded-full bg-sky-500 text-white shadow">Lịch Trình Hôm Nay</button>
+            <button id="commsTab" class="tab-button flex-1 py-3 px-2 text-lg font-bold rounded-full bg-white text-sky-600">Bảng Giao Tiếp</button>
+        </nav>
+        <main>
+            <div id="scheduleView">
+                <div id="scheduleContainer" class="space-y-4"></div>
+                <div id="teacherAddBtnContainer" class="hidden mt-6 justify-center">
+                    <button id="addActivityBtn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-full shadow-lg flex items-center space-x-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+                        <span>Thêm Hoạt Động</span>
+                    </button>
+                </div>
+            </div>
+            <div id="commsView" class="hidden"><div id="commsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div></div>
+        </main>
+    </div>
+
+    <!-- Student "Take a Break" Button -->
+    <div id="studentBreakBtnContainer" class="hidden fixed bottom-0 left-0 right-0 p-4 bg-sky-50/80 backdrop-blur-sm">
+        <button id="takeBreakBtn" class="w-full max-w-md mx-auto touch-card bg-amber-400 hover:bg-amber-500 text-amber-900 font-extrabold text-xl py-5 rounded-2xl shadow-lg flex items-center justify-center space-x-3">
+             <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clip-rule="evenodd" /></svg>
+            <span>Con Cần Tạm Nghỉ</span>
+        </button>
+    </div>
+    
+    <!-- Modals -->
+    <div id="modalBackdrop" class="fixed inset-0 bg-black bg-opacity-60 items-center justify-center p-4 z-40 hidden">
+        <!-- Add Activity Modal -->
+        <div id="addActivityModal" class="bg-white rounded-2xl shadow-2xl p-6 max-w-sm w-full hidden"><h3 class="text-2xl font-bold mb-4 text-sky-800">Thêm Hoạt Động Mới</h3><form id="addActivityForm"><div class="mb-4"><label for="activityTime" class="block text-gray-700 text-sm font-bold mb-2">Thời gian:</label><input type="time" id="activityTime" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700" required></div><div class="mb-4"><label for="activityLabel" class="block text-gray-700 text-sm font-bold mb-2">Tên hoạt động:</label><input type="text" id="activityLabel" placeholder="Ví dụ: Giờ học Toán" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700" required></div><div class="flex items-center justify-between"><button type="button" id="cancelAddActivity" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg">Hủy</button><button type="submit" class="bg-sky-500 hover:bg-sky-700 text-white font-bold py-2 px-4 rounded-lg">Thêm</button></div></form></div>
+        <!-- Notification Modal -->
+        <div id="notificationModal" class="bg-white rounded-2xl shadow-2xl p-6 max-w-md w-full hidden"><h3 class="text-2xl font-bold mb-4 text-sky-800">Thông báo từ học sinh</h3><div id="notificationList" class="space-y-3 max-h-80 overflow-y-auto"></div><button id="closeNotificationModal" class="mt-6 w-full bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 rounded-lg">Đóng</button></div>
+    </div>
+
+    <!-- Firebase -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion, arrayRemove, serverTimestamp, setLogLevel } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        const firebaseConfig = {
+          apiKey: "AIzaSyCu1fc9pyuuY1J5FiasQzX2Q6Qo6AB6aY",
+          authDomain: "ungdungdonghanhthongminh.firebaseapp.com",
+          projectId: "ungdungdonghanhthongminh",
+          storageBucket: "ungdungdonghanhthongminh.firebasestorage.app",
+          messagingSenderId: "1062459660489",
+          appId: "1:1062459660489:web:64942464b7a6e81c1e5518",
+          measurementId: "G-37TLD2TVM0"
+        };
+        
+        let app, auth, db;
+        let userRole = null; // 'teacher' or 'student'
+        let sessionId = null;
+        let unsubscribe = null; // To stop listening to Firestore changes
+        let currentScheduleData = [];
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // --- DOM Elements ---
+        const loginScreen = document.getElementById('loginScreen');
+        const mainApp = document.getElementById('app');
+        const teacherBtn = document.getElementById('teacherBtn');
+        const studentBtn = document.getElementById('studentBtn');
+        const studentInput = document.getElementById('studentInput');
+        const sessionCodeInput = document.getElementById('sessionCodeInput');
+        const joinSessionBtn = document.getElementById('joinSessionBtn');
+        const errorMessage = document.getElementById('errorMessage');
+        const scheduleTab = document.getElementById('scheduleTab');
+        const commsTab = document.getElementById('commsTab');
+        const scheduleView = document.getElementById('scheduleView');
+        const commsView = document.getElementById('commsView');
+
+        const teacherSection = document.getElementById('teacherSection');
+        const sessionCodeDisplay = document.getElementById('sessionCodeDisplay');
+        const teacherAddBtnContainer = document.getElementById('teacherAddBtnContainer');
+        const studentBreakBtnContainer = document.getElementById('studentBreakBtnContainer');
+        const notificationBtn = document.getElementById('notificationBtn');
+        const notificationDot = document.getElementById('notificationDot');
+        
+        const scheduleContainer = document.getElementById('scheduleContainer');
+        const commsContainer = document.getElementById('commsContainer');
+        
+        // --- DATA ---
+        const initialSchedule = [ { time: '08:00', label: 'Tập thể dục buổi sáng', icon: `<svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>`, color: 'text-red-500' }, { time: '08:30', label: 'Giờ học Tiếng Việt', icon: `<svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>`, color: 'text-blue-500' }, { time: '09:30', label: 'Giờ ra chơi', icon: `<svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.783-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" /></svg>`, color: 'text-yellow-500' }, { time: '10:00', label: 'Giờ học Toán', icon: `<svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>`, color: 'text-green-500' }, { time: '11:00', label: 'Giờ ăn trưa', icon: `<svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 15.546c-.523 0-1.046.151-1.5.454a2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0c-.454-.303-.977-.454-1.5-.454V5.73c0-1.234.996-2.23 2.23-2.23h13.54c1.234 0 2.23.996 2.23 2.23v9.816z" /><path stroke-linecap="round" stroke-linejoin="round" d="M21 15.546c.523 0 1.046.151 1.5.454a2.704 2.704 0 013 0v4.27a2.23 2.23 0 01-2.23 2.23H3.73A2.23 2.23 0 011.5 20.27V16a2.704 2.704 0 013 0c.454-.303.977-.454 1.5-.454" /></svg>`, color: 'text-purple-500' }];
+        const commsData = [ { label: 'Con muốn uống nước', icon: `<svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`, color: 'text-cyan-500' }, { label: 'Con cần đi vệ sinh', icon: `<svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M10.5 3.5a1.5 1.5 0 0 1 3 0V4a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1.25a1.25 1.25 0 0 0-1.25 1.25V15a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1.25a1.25 1.25 0 0 0-1.25-1.25H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h3a1 1 0 0 0 1-1V3.5z"></path></svg>`, color: 'text-blue-500' }, { label: 'Con mệt', icon: `<svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>`, color: 'text-gray-500' }];
+
+        // --- Firebase Functions ---
+        async function initializeFirebase() {
+             const finalConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : firebaseConfig;
+             if (!finalConfig.apiKey) {
+                 console.error("Firebase config is missing!");
+                 errorMessage.textContent = 'Lỗi cấu hình. Vui lòng thử lại sau.';
+                 errorMessage.classList.remove('hidden');
+                 return;
+             }
+             app = initializeApp(finalConfig);
+             db = getFirestore(app);
+             auth = getAuth(app);
+             setLogLevel('debug');
+
+             onAuthStateChanged(auth, async (user) => {
+                 if (user) {
+                     // User is signed in, enable the buttons
+                     console.log("Xác thực thành công:", user.uid);
+                     teacherBtn.disabled = false;
+                     studentBtn.disabled = false;
+                     teacherBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                     studentBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                     errorMessage.classList.add('hidden');
+                 } else {
+                     // No user, attempt to sign in
+                     console.log("Chưa có người dùng, đang đăng nhập...");
+                     try {
+                         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                             await signInWithCustomToken(auth, __initial_auth_token);
+                         } else {
+                             await signInAnonymously(auth);
+                         }
+                     } catch (error) {
+                         console.error("Lỗi đăng nhập:", error);
+                         errorMessage.textContent = 'Không thể kết nối đến máy chủ. Vui lòng tải lại trang.';
+                         errorMessage.classList.remove('hidden');
+                     }
+                 }
+             });
+        }
+
+        async function createSession() {
+            try {
+                // Ensure auth is ready before proceeding
+                if (!auth.currentUser) {
+                    errorMessage.textContent = 'Chưa thể xác thực. Vui lòng chờ giây lát và thử lại.';
+                    errorMessage.classList.remove('hidden');
+                    console.error("Lỗi: Người dùng chưa được xác thực.");
+                    return;
+                }
+
+                sessionId = Math.random().toString(36).substring(2, 7).toUpperCase();
+                const sessionRef = doc(db, "artifacts", appId, "public", "data", "sessions", sessionId);
+                
+                await setDoc(sessionRef, {
+                    schedule: initialSchedule,
+                    notifications: [],
+                    teacherId: auth.currentUser.uid,
+                    createdAt: serverTimestamp()
+                });
+                
+                startApp();
+
+            } catch (error) {
+                console.error("Lỗi khi tạo lớp học:", error);
+                errorMessage.textContent = 'Lỗi: Không thể tạo lớp học. Có thể bạn chưa thiết lập Firestore Database trong dự án Firebase của mình.';
+                errorMessage.classList.remove('hidden');
+            }
+        }
+
+        async function joinSession() {
+            sessionId = sessionCodeInput.value.toUpperCase();
+            if (!sessionId || sessionId.length !== 5) {
+                errorMessage.textContent = 'Mã lớp học phải có 5 ký tự.';
+                errorMessage.classList.remove('hidden');
+                return;
+            }
+            
+            const sessionRef = doc(db, "artifacts", appId, "public", "data", "sessions", sessionId);
+            const sessionSnap = await getDoc(sessionRef);
+
+            if (sessionSnap.exists()) {
+                startApp();
+            } else {
+                errorMessage.textContent = 'Không tìm thấy lớp học. Vui lòng kiểm tra lại mã.';
+                errorMessage.classList.remove('hidden');
+            }
+        }
+
+        function startApp() {
+            loginScreen.classList.add('hidden');
+            mainApp.classList.remove('opacity-0');
+
+            if (userRole === 'teacher') {
+                teacherSection.classList.remove('hidden');
+                teacherAddBtnContainer.classList.remove('hidden', 'justify-center');
+                teacherAddBtnContainer.classList.add('flex', 'justify-center');
+                sessionCodeDisplay.textContent = sessionId;
+            } else {
+                studentBreakBtnContainer.classList.remove('hidden');
+            }
+            
+            const sessionRef = doc(db, "artifacts", appId, "public", "data", "sessions", sessionId);
+            unsubscribe = onSnapshot(sessionRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    currentScheduleData = data.schedule || [];
+                    renderSchedule(currentScheduleData);
+                    if (userRole === 'teacher') {
+                        renderNotifications(data.notifications || []);
+                    }
+                }
+            });
+            renderCommsBoard(); 
+            setInterval(updateScheduleStatus, 30000); 
+        }
+
+        async function updateScheduleInFirestore(newSchedule) {
+            const sessionRef = doc(db, "artifacts", appId, "public", "data", "sessions", sessionId);
+            await updateDoc(sessionRef, { schedule: newSchedule });
+        }
+        
+        async function sendNotification(message) {
+             const sessionRef = doc(db, "artifacts", appId, "public", "data", "sessions", sessionId);
+             const notification = {
+                 id: Date.now(),
+                 message: message,
+                 timestamp: new Date().toLocaleTimeString('vi-VN')
+             };
+             await updateDoc(sessionRef, {
+                 notifications: arrayUnion(notification)
+             });
+        }
+        
+        async function removeNotification(notification) {
+            const sessionRef = doc(db, "artifacts", appId, "public", "data", "sessions", sessionId);
+            await updateDoc(sessionRef, {
+                notifications: arrayRemove(notification)
+            });
+        }
+        
+        // --- Render Functions ---
+        function renderSchedule(scheduleData) {
+            scheduleContainer.innerHTML = '';
+            scheduleData.sort((a,b) => a.time.localeCompare(b.time));
+            scheduleData.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'flex items-center bg-white p-4 rounded-2xl shadow-md border-l-8 transition-all duration-300';
+                let removeBtnHTML = '';
+                if(userRole === 'teacher') {
+                    removeBtnHTML = `<button data-index="${index}" class="remove-btn p-2 rounded-full hover:bg-red-100 text-red-500">
+                           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        </button>`;
+                }
+                card.innerHTML = `<div class="${item.color} mr-4">${item.icon}</div>
+                        <div class="flex-grow"><p class="text-xl font-bold">${item.label}</p><p class="text-lg font-semibold text-gray-500">${item.time}</p></div>
+                        ${removeBtnHTML}`;
+                
+                if (userRole === 'teacher') {
+                     card.querySelector('.remove-btn').addEventListener('click', () => {
+                        const newSchedule = [...scheduleData];
+                        newSchedule.splice(index, 1);
+                        updateScheduleInFirestore(newSchedule);
+                    });
+                }
+                scheduleContainer.appendChild(card);
+            });
+            updateScheduleStatus();
+        }
+        
+        function renderCommsBoard() {
+            commsContainer.innerHTML = '';
+            commsData.forEach(item => {
+                const card = document.createElement('button');
+                card.className = `touch-card flex flex-col items-center justify-center space-y-2 bg-white p-4 rounded-2xl shadow-md ${item.color}`;
+                card.innerHTML = `${item.icon}<p class="text-center font-bold text-base">${item.label}</p>`;
+                if (userRole === 'student') {
+                    card.addEventListener('click', () => sendNotification(item.label));
+                }
+                commsContainer.appendChild(card);
+            });
+        }
+        
+        function renderNotifications(notifications) {
+            const notificationList = document.getElementById('notificationList');
+            notificationList.innerHTML = '';
+            notifications.sort((a, b) => b.id - a.id);
+            if (notifications.length > 0) {
+                notificationDot.classList.remove('hidden');
+                notifications.forEach(notif => {
+                    const div = document.createElement('div');
+                    div.className = 'flex justify-between items-center bg-gray-100 p-3 rounded-lg';
+                    div.innerHTML = `<div><p class="font-semibold">${notif.message}</p><p class="text-xs text-gray-500">${notif.timestamp}</p></div>`;
+                    const dismissBtn = document.createElement('button');
+                    dismissBtn.className = 'text-sm text-blue-600 hover:underline font-semibold ml-4 flex-shrink-0';
+                    dismissBtn.textContent = 'Đã xem';
+                    dismissBtn.onclick = () => removeNotification(notif);
+                    div.appendChild(dismissBtn);
+                    notificationList.appendChild(div);
+                });
+            } else {
+                notificationDot.classList.add('hidden');
+                notificationList.innerHTML = '<p class="text-gray-500 text-center">Không có thông báo mới.</p>';
+            }
+        }
+        
+        function updateScheduleStatus() {
+            const now = new Date();
+            const currentTime = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+            const scheduleCards = scheduleContainer.children;
+            if (scheduleCards.length === 0 || currentScheduleData.length === 0) return;
+            
+            let currentActivityFound = false;
+            for (let i = 0; i < currentScheduleData.length; i++) {
+                const item = currentScheduleData[i];
+                const card = scheduleCards[i];
+                if (!card) continue;
+                
+                card.classList.remove('current-activity', 'upcoming-activity', 'past-activity');
+
+                let isCurrent = false;
+                if (i + 1 < currentScheduleData.length) {
+                    if (currentTime >= item.time && currentTime < currentScheduleData[i+1].time) {
+                        isCurrent = true;
+                    }
+                } else {
+                   if (currentTime >= item.time) isCurrent = true;
+                }
+
+                if (isCurrent && !currentActivityFound) {
+                    card.classList.add('current-activity');
+                    currentActivityFound = true;
+                } else if (currentTime < item.time) {
+                     card.classList.add('upcoming-activity');
+                } else {
+                    card.classList.add('past-activity');
+                }
+            }
+        }
+        
+        function switchTab(activeTab) {
+            if (activeTab === 'schedule') {
+                scheduleView.classList.remove('hidden');
+                commsView.classList.add('hidden');
+                scheduleTab.classList.add('bg-sky-500', 'text-white', 'shadow');
+                scheduleTab.classList.remove('bg-white', 'text-sky-600');
+                commsTab.classList.remove('bg-sky-500', 'text-white', 'shadow');
+                commsTab.classList.add('bg-white', 'text-sky-600');
+                 if(userRole === 'student') studentBreakBtnContainer.classList.remove('hidden');
+            } else {
+                scheduleView.classList.add('hidden');
+                commsView.classList.remove('hidden');
+                commsTab.classList.add('bg-sky-500', 'text-white', 'shadow');
+                commsTab.classList.remove('bg-white', 'text-sky-600');
+                scheduleTab.classList.remove('bg-sky-500', 'text-white', 'shadow');
+                scheduleTab.classList.add('bg-white', 'text-sky-600');
+                if(userRole === 'student') studentBreakBtnContainer.classList.add('hidden');
+            }
+        }
+
+        // --- Event Listeners ---
+        teacherBtn.addEventListener('click', () => {
+            userRole = 'teacher';
+            createSession();
+        });
+        
+        studentBtn.addEventListener('click', () => {
+            userRole = 'student';
+            teacherBtn.classList.add('hidden');
+            studentBtn.textContent = 'Tôi là Học sinh';
+            studentInput.classList.remove('hidden');
+        });
+
+        joinSessionBtn.addEventListener('click', joinSession);
+        sessionCodeInput.addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') joinSession();
+        });
+        
+        document.getElementById('takeBreakBtn').addEventListener('click', () => {
+            sendNotification('Cần Tạm Nghỉ 5 phút');
+        });
+
+        const modalBackdrop = document.getElementById('modalBackdrop');
+        const addActivityModal = document.getElementById('addActivityModal');
+        const notificationModal = document.getElementById('notificationModal');
+        
+        scheduleTab.addEventListener('click', () => switchTab('schedule'));
+        commsTab.addEventListener('click', () => switchTab('comms'));
+
+        document.getElementById('addActivityBtn').addEventListener('click', () => { modalBackdrop.style.display = 'flex'; addActivityModal.style.display = 'block'; });
+        document.getElementById('cancelAddActivity').addEventListener('click', () => { modalBackdrop.style.display = 'none'; addActivityModal.style.display = 'none'; });
+        notificationBtn.addEventListener('click', () => { modalBackdrop.style.display = 'flex'; notificationModal.style.display = 'block'; });
+        document.getElementById('closeNotificationModal').addEventListener('click', () => { modalBackdrop.style.display = 'none'; notificationModal.style.display = 'none'; });
+        modalBackdrop.addEventListener('click', (e) => { if(e.target === modalBackdrop) { modalBackdrop.style.display = 'none'; addActivityModal.style.display = 'none'; notificationModal.style.display = 'none'; } });
+
+        document.getElementById('addActivityForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const time = document.getElementById('activityTime').value;
+            const label = document.getElementById('activityLabel').value;
+            const randomIconData = initialSchedule[Math.floor(Math.random() * initialSchedule.length)];
+            const newActivity = { time, label, icon: randomIconData.icon, color: randomIconData.color };
+            const newSchedule = [...currentScheduleData, newActivity];
+            await updateScheduleInFirestore(newSchedule);
+            document.getElementById('addActivityForm').reset();
+            modalBackdrop.style.display = 'none'; addActivityModal.style.display = 'none';
+        });
+
+        // --- INITIALIZATION ---
+        initializeFirebase();
+    </script>
+</body>
+</html>
